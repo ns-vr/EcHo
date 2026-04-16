@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Echo — Autonomous Sustainability Officer</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --orion: #00C2FF;
+    --mint: #00FFB3;
+    --orion-dim: rgba(0,194,255,0.15);
+    --mint-dim: rgba(0,255,179,0.12);
+    --glass: rgba(10,18,35,0.72);
+    --glass2: rgba(15,28,55,0.6);
+    --border-glow: rgba(0,194,255,0.25);
+    --text-pri: #E8F0FF;
+    --text-sec: rgba(200,215,255,0.6);
+    --text-dim: rgba(150,170,220,0.4);
+    --bg: #030B1A;
+    --panel: rgba(8,18,40,0.8);
+    --warn: #FF6B35;
+    --warn-dim: rgba(255,107,53,0.15);
+    --font: 'Space Grotesk', sans-serif;
+    --mono: 'JetBrains Mono', monospace;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text-pri);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Star field background */
+  .starfield {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .starfield canvas { width: 100%; height: 100%; }
+
+  /* Aurora bg */
+  .aurora {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 60% 40% at 20% 20%, rgba(0,60,120,0.3) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 35% at 80% 70%, rgba(0,80,60,0.2) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 30% at 60% 10%, rgba(0,120,180,0.15) 0%, transparent 50%);
+  }
+
+  /* ═══ VIEWS ═══ */
+  .view { display: none; min-height: 100vh; position: relative; z-index: 1; }
+  .view.active { display: block; animation: fadeView 0.5s ease; }
+  @keyframes fadeView { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ═══ AUTH VIEW ═══ */
+  #auth-view {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 2rem;
+  }
+  #auth-view.active { display: flex; }
+
+  .auth-card {
+    background: var(--glass);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 1px solid var(--border-glow);
+    border-radius: 24px;
+    padding: 3rem 2.5rem;
+    width: 100%;
+    max-width: 440px;
+    position: relative;
+    box-shadow: 0 0 60px rgba(0,194,255,0.08), 0 20px 60px rgba(0,0,0,0.4);
+  }
+
+  .auth-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 2.5rem;
+  }
+
+  .auth-logo-mark {
+    width: 40px; height: 40px;
+    border: 2px solid var(--orion);
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .auth-logo-mark::before {
+    content: '';
+    position: absolute;
+    width: 100%; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--orion), transparent);
+    animation: scanLine 2s linear infinite;
+  }
+  @keyframes scanLine { from { top: -2px; } to { top: 42px; } }
+  .auth-logo-mark svg { z-index: 1; }
+
+  .auth-logo-name {
+    font-size: 1.6rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, var(--orion), var(--mint));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .auth-tagline {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+
+  .auth-title {
+    font-size: 1.4rem;
+    font-weight: 600;
+    color: var(--text-pri);
+    margin-bottom: 0.5rem;
+  }
+
+  .auth-sub {
+    font-size: 0.85rem;
+    color: var(--text-sec);
+    margin-bottom: 2rem;
+    line-height: 1.5;
+  }
+
+  /* Role selector */
+  .role-label {
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 0.75rem;
+  }
+
+  .role-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 1.75rem;
+  }
+
+  .role-btn {
+    background: rgba(0,194,255,0.06);
+    border: 1px solid rgba(0,194,255,0.2);
+    border-radius: 12px;
+    padding: 0.9rem 0.5rem;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .role-btn:hover { border-color: rgba(0,194,255,0.5); background: rgba(0,194,255,0.1); }
+  .role-btn.selected {
+    border-color: var(--orion);
+    background: rgba(0,194,255,0.15);
+    box-shadow: 0 0 20px rgba(0,194,255,0.15), inset 0 0 20px rgba(0,194,255,0.05);
+  }
+  .role-btn .role-icon { font-size: 1.4rem; margin-bottom: 0.4rem; display: block; }
+  .role-btn .role-name { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-sec); }
+  .role-btn.selected .role-name { color: var(--orion); }
+
+  .magic-input-wrapper {
+    position: relative;
+    margin-bottom: 1rem;
+  }
+  .magic-input {
+    width: 100%;
+    background: rgba(0,194,255,0.05);
+    border: 1px solid rgba(0,194,255,0.2);
+    border-radius: 12px;
+    padding: 0.9rem 1.2rem 0.9rem 3rem;
+    color: var(--text-pri);
+    font-family: var(--font);
+    font-size: 0.9rem;
+    outline: none;
+    transition: all 0.2s;
+  }
+  .magic-input:focus { border-color: var(--orion); box-shadow: 0 0 0 3px rgba(0,194,255,0.1); background: rgba(0,194,255,0.08); }
+  .magic-input::placeholder { color: var(--text-dim); }
+  .magic-input-icon {
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--orion);
+    font-size: 1rem;
+  }
+
+  .auth-cta {
+    width: 100%;
+    padding: 1rem;
+    background: linear-gradient(135deg, rgba(0,194,255,0.2), rgba(0,255,179,0.15));
+    border: 1px solid rgba(0,194,255,0.4);
+    border-radius: 12px;
+    color: var(--orion);
+    font-family: var(--font);
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: all 0.25s;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 1rem;
+  }
+  .auth-cta::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(0,194,255,0.1), rgba(0,255,179,0.1));
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .auth-cta:hover::before { opacity: 1; }
+  .auth-cta:hover { box-shadow: 0 0 30px rgba(0,194,255,0.2); transform: translateY(-1px); }
+
+  .auth-divider { display: flex; align-items: center; gap: 1rem; margin: 1rem 0; color: var(--text-dim); font-size: 0.75rem; }
+  .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,0.08); }
+
+  .biometric-btn {
+    width: 100%;
+    padding: 0.85rem;
+    background: rgba(0,255,179,0.06);
+    border: 1px solid rgba(0,255,179,0.2);
+    border-radius: 12px;
+    color: var(--mint);
+    font-family: var(--font);
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  .biometric-btn:hover { background: rgba(0,255,179,0.1); border-color: rgba(0,255,179,0.4); }
+
+  /* Echo bot */
+  .echo-bot {
+    position: absolute;
+    bottom: -18px;
+    right: 24px;
+    width: 52px; height: 52px;
+    background: linear-gradient(135deg, rgba(0,194,255,0.3), rgba(0,255,179,0.2));
+    border: 1px solid rgba(0,194,255,0.5);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 0 20px rgba(0,194,255,0.3);
+    transition: all 0.2s;
+    font-size: 1.4rem;
+  }
+  .echo-bot:hover { transform: scale(1.1); box-shadow: 0 0 30px rgba(0,194,255,0.5); }
+
+  .echo-tip {
+    position: absolute;
+    bottom: 44px;
+    right: 0;
+    background: var(--glass);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--border-glow);
+    border-radius: 12px 12px 2px 12px;
+    padding: 0.75rem 1rem;
+    width: 220px;
+    font-size: 0.75rem;
+    color: var(--text-sec);
+    line-height: 1.5;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .echo-bot:hover + .echo-tip,
+  .echo-bot:hover ~ .echo-tip { opacity: 1; pointer-events: auto; }
+  .echo-tip-label { font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mint); margin-bottom: 0.3rem; }
+
+  /* ═══ APP SHELL ═══ */
+  #app-view { padding: 0; }
+
+  /* Sidebar */
+  .sidebar {
+    position: fixed;
+    top: 0; left: 0;
+    width: 72px;
+    height: 100vh;
+    background: rgba(5,12,28,0.9);
+    backdrop-filter: blur(20px);
+    border-right: 1px solid rgba(0,194,255,0.12);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1.25rem 0;
+    gap: 0.5rem;
+    z-index: 100;
+  }
+
+  .sidebar-logo {
+    width: 36px; height: 36px;
+    border: 1.5px solid var(--orion);
+    border-radius: 9px;
+    display: grid; place-items: center;
+    margin-bottom: 1.5rem;
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: var(--orion);
+    letter-spacing: -0.02em;
+    position: relative;
+    overflow: hidden;
+  }
+  .sidebar-logo::after {
+    content: '';
+    position: absolute;
+    width: 100%; height: 1.5px;
+    background: linear-gradient(90deg, transparent, var(--orion), transparent);
+    animation: scanLine 2.5s linear infinite;
+  }
+
+  .nav-btn {
+    width: 44px; height: 44px;
+    border: none;
+    background: none;
+    border-radius: 11px;
+    display: grid; place-items: center;
+    cursor: pointer;
+    color: var(--text-dim);
+    font-size: 1.1rem;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .nav-btn:hover { background: rgba(0,194,255,0.08); color: var(--text-sec); }
+  .nav-btn.active { background: rgba(0,194,255,0.12); color: var(--orion); }
+  .nav-btn.active::before {
+    content: '';
+    position: absolute;
+    left: -1px; top: 30%; bottom: 30%;
+    width: 2px;
+    background: var(--orion);
+    border-radius: 0 2px 2px 0;
+  }
+
+  .sidebar-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 0.5rem; align-items: center; }
+
+  /* Top bar */
+  .topbar {
+    position: fixed;
+    top: 0; left: 72px; right: 0;
+    height: 56px;
+    background: rgba(5,12,28,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid rgba(0,194,255,0.1);
+    display: flex;
+    align-items: center;
+    padding: 0 1.5rem;
+    gap: 1rem;
+    z-index: 99;
+  }
+
+  .page-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-sec);
+  }
+  .page-title span { color: var(--orion); }
+
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 1rem; }
+
+  .cmd-bar-trigger {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(0,194,255,0.06);
+    border: 1px solid rgba(0,194,255,0.15);
+    border-radius: 8px;
+    padding: 0.45rem 0.9rem;
+    cursor: pointer;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    font-family: var(--font);
+    transition: all 0.2s;
+  }
+  .cmd-bar-trigger:hover { border-color: rgba(0,194,255,0.3); color: var(--text-sec); background: rgba(0,194,255,0.1); }
+  .cmd-key { font-family: var(--mono); font-size: 0.65rem; background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 4px; }
+
+  .role-badge {
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.25rem 0.7rem;
+    border-radius: 20px;
+    border: 1px solid rgba(0,255,179,0.3);
+    background: rgba(0,255,179,0.08);
+    color: var(--mint);
+  }
+
+  .net-zero-chip {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 0.7rem;
+    font-family: var(--mono);
+    color: var(--orion);
+    background: rgba(0,194,255,0.08);
+    border: 1px solid rgba(0,194,255,0.2);
+    padding: 0.3rem 0.7rem;
+    border-radius: 20px;
+  }
+  .net-zero-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--mint); animation: pulse-dot 2s ease infinite; }
+  @keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.7)} }
+
+  /* ═══ MAIN CONTENT ═══ */
+  .main { margin-left: 72px; padding-top: 56px; min-height: 100vh; }
+
+  /* Ticker */
+  .ticker {
+    background: rgba(0,194,255,0.06);
+    border-top: 1px solid rgba(0,194,255,0.15);
+    border-bottom: 1px solid rgba(0,194,255,0.15);
+    padding: 0.5rem 0;
+    overflow: hidden;
+    position: relative;
+  }
+  .ticker-inner {
+    display: flex;
+    gap: 3rem;
+    animation: ticker-scroll 25s linear infinite;
+    white-space: nowrap;
+  }
+  @keyframes ticker-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  .ticker-item { font-size: 0.72rem; font-family: var(--mono); color: var(--text-sec); display: flex; align-items: center; gap: 8px; }
+  .ticker-item .up { color: var(--mint); }
+  .ticker-item .down { color: var(--warn); }
+  .ticker-label { color: var(--text-dim); }
+
+  /* Sections */
+  .section { padding: 1.5rem 2rem; }
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
+  .section-title { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); display: flex; align-items: center; gap: 8px; }
+  .section-title::before { content: ''; width: 3px; height: 14px; background: var(--orion); border-radius: 2px; display: block; }
+
+  /* Glass card */
+  .glass-card {
+    background: var(--glass2);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(0,194,255,0.12);
+    border-radius: 16px;
+    padding: 1.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .glass-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(0,194,255,0.4), transparent);
+  }
+
+  /* Metrics row */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    padding: 1.5rem 2rem;
+  }
+
+  .metric-card {
+    background: var(--glass2);
+    border: 1px solid rgba(0,194,255,0.1);
+    border-radius: 14px;
+    padding: 1.25rem;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .metric-card:hover { border-color: rgba(0,194,255,0.3); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+  .metric-card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .metric-card:hover::after { opacity: 1; }
+  .metric-card.orion::after { background: linear-gradient(90deg, transparent, var(--orion), transparent); }
+  .metric-card.mint::after { background: linear-gradient(90deg, transparent, var(--mint), transparent); }
+  .metric-card.warn::after { background: linear-gradient(90deg, transparent, var(--warn), transparent); }
+
+  .metric-label { font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 0.5rem; }
+  .metric-value { font-size: 1.7rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; margin-bottom: 0.4rem; }
+  .metric-value.orion { color: var(--orion); }
+  .metric-value.mint { color: var(--mint); }
+  .metric-value.warn { color: var(--warn); }
+  .metric-delta { font-size: 0.72rem; font-family: var(--mono); }
+  .delta-up { color: var(--mint); }
+  .delta-down { color: var(--warn); }
+  .metric-sparkline { position: absolute; bottom: 0; right: 0; opacity: 0.3; }
+
+  /* Chart area */
+  .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding: 0 2rem 1.5rem; }
+  .chart-full { padding: 0 2rem 1.5rem; }
+
+  .chart-title { font-size: 0.85rem; font-weight: 600; color: var(--text-pri); margin-bottom: 0.25rem; }
+  .chart-sub { font-size: 0.72rem; color: var(--text-dim); margin-bottom: 1.25rem; }
+
+  .chart-legend { display: flex; gap: 1.25rem; margin-bottom: 1rem; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.72rem; color: var(--text-sec); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* SVG Chart */
+  .chart-svg { width: 100%; }
+  .chart-line { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .chart-area { opacity: 0.15; }
+
+  /* Orion constellation */
+  .constellation-wrap {
+    padding: 0 2rem 0.5rem;
+  }
+  .constellation-canvas { width: 100%; height: 200px; border-radius: 16px; overflow: hidden; position: relative; }
+  .const-svg { width: 100%; height: 100%; }
+
+  /* Anomalies (Tinder cards) */
+  .anomaly-stack {
+    position: relative;
+    height: 180px;
+  }
+  .anomaly-card {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(15,28,55,0.9), rgba(8,18,40,0.95));
+    border: 1px solid rgba(0,194,255,0.15);
+    border-radius: 14px;
+    padding: 1.25rem;
+    transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    cursor: grab;
+  }
+  .anomaly-card:nth-child(2) { transform: scale(0.97) translateY(6px); opacity: 0.6; z-index: 1; }
+  .anomaly-card:nth-child(3) { transform: scale(0.94) translateY(12px); opacity: 0.3; z-index: 0; }
+  .anomaly-card:first-child { z-index: 2; }
+
+  .anomaly-tag { font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; padding: 0.2rem 0.6rem; border-radius: 20px; margin-bottom: 0.75rem; display: inline-block; }
+  .tag-high { background: rgba(255,107,53,0.15); border: 1px solid rgba(255,107,53,0.3); color: var(--warn); }
+  .tag-medium { background: rgba(0,194,255,0.1); border: 1px solid rgba(0,194,255,0.25); color: var(--orion); }
+
+  .anomaly-title { font-size: 0.9rem; font-weight: 600; color: var(--text-pri); margin-bottom: 0.4rem; }
+  .anomaly-sub { font-size: 0.75rem; color: var(--text-sec); line-height: 1.4; margin-bottom: 1rem; }
+  .anomaly-actions { display: flex; gap: 0.75rem; }
+  .action-btn {
+    flex: 1; padding: 0.55rem;
+    border-radius: 9px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    border: none;
+    font-family: var(--font);
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .btn-offset { background: rgba(0,255,179,0.12); border: 1px solid rgba(0,255,179,0.25); color: var(--mint); }
+  .btn-offset:hover { background: rgba(0,255,179,0.2); }
+  .btn-ignore { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); color: var(--text-sec); }
+  .btn-ignore:hover { background: rgba(255,255,255,0.08); }
+
+  /* Simulator */
+  .simulator-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .action-blocks { display: flex; flex-direction: column; gap: 0.5rem; }
+  .action-block {
+    background: rgba(0,194,255,0.05);
+    border: 1px solid rgba(0,194,255,0.15);
+    border-radius: 10px;
+    padding: 0.75rem 1rem;
+    display: flex; align-items: center; gap: 10px;
+    cursor: grab;
+    font-size: 0.78rem;
+    color: var(--text-sec);
+    font-weight: 500;
+    transition: all 0.2s;
+  }
+  .action-block:hover { border-color: rgba(0,194,255,0.35); background: rgba(0,194,255,0.1); color: var(--text-pri); }
+  .action-block .ab-icon { font-size: 1rem; }
+
+  .simulator-output {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(0,255,179,0.15);
+    border-radius: 10px;
+    padding: 1rem;
+    font-size: 0.75rem;
+    line-height: 1.7;
+    color: var(--text-sec);
+    font-family: var(--mono);
+    min-height: 200px;
+  }
+  .sim-line-orion { color: var(--orion); }
+  .sim-line-mint { color: var(--mint); }
+  .sim-line-warn { color: var(--warn); }
+
+  /* Developer API section */
+  .api-code {
+    background: rgba(0,0,0,0.4);
+    border: 1px solid rgba(0,255,179,0.15);
+    border-radius: 12px;
+    padding: 1.25rem;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    line-height: 1.8;
+    color: #8892B0;
+    position: relative;
+    overflow-x: auto;
+  }
+  .api-code .kw { color: #FF79C6; }
+  .api-code .str { color: #F1FA8C; }
+  .api-code .fn { color: var(--orion); }
+  .api-code .cm { color: #6272A4; }
+  .api-code .val { color: var(--mint); }
+  .copy-btn {
+    position: absolute;
+    top: 0.75rem; right: 0.75rem;
+    background: rgba(0,255,179,0.1);
+    border: 1px solid rgba(0,255,179,0.2);
+    border-radius: 7px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.65rem;
+    font-family: var(--font);
+    color: var(--mint);
+    cursor: pointer;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-weight: 600;
+    transition: all 0.2s;
+  }
+  .copy-btn:hover { background: rgba(0,255,179,0.18); }
+
+  /* Command modal */
+  .cmd-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(8px);
+    z-index: 200;
+    display: none;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 15vh;
+  }
+  .cmd-overlay.open { display: flex; }
+  .cmd-modal {
+    background: rgba(8,18,40,0.97);
+    border: 1px solid rgba(0,194,255,0.3);
+    border-radius: 16px;
+    width: 600px;
+    max-width: 90vw;
+    overflow: hidden;
+    box-shadow: 0 0 60px rgba(0,194,255,0.15);
+    animation: cmdIn 0.2s ease;
+  }
+  @keyframes cmdIn { from { opacity:0; transform:translateY(-10px) scale(0.98); } to { opacity:1; transform:translateY(0) scale(1); } }
+  .cmd-input-row {
+    display: flex; align-items: center; gap: 0.75rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid rgba(0,194,255,0.12);
+  }
+  .cmd-echo { font-size: 0.8rem; font-weight: 600; color: var(--orion); white-space: nowrap; }
+  .cmd-input {
+    flex: 1;
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--text-pri);
+    font-family: var(--font);
+    font-size: 0.9rem;
+  }
+  .cmd-input::placeholder { color: var(--text-dim); }
+  .cmd-suggestions { padding: 0.75rem; }
+  .cmd-item {
+    padding: 0.65rem 0.9rem;
+    border-radius: 9px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    color: var(--text-sec);
+    display: flex; align-items: center; gap: 0.75rem;
+    transition: all 0.15s;
+  }
+  .cmd-item:hover, .cmd-item.highlighted { background: rgba(0,194,255,0.1); color: var(--text-pri); }
+  .cmd-item-icon { color: var(--orion); font-size: 0.85rem; width: 20px; }
+
+  /* Page tabs (for dashboard sub-pages) */
+  .page-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 0 2rem;
+    margin-bottom: 0;
+    border-bottom: 1px solid rgba(0,194,255,0.1);
+    padding-bottom: 0;
+  }
+  .tab-btn {
+    padding: 0.85rem 1.1rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    color: var(--text-dim);
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    font-family: var(--font);
+    transition: all 0.2s;
+    margin-bottom: -1px;
+  }
+  .tab-btn:hover { color: var(--text-sec); }
+  .tab-btn.active { color: var(--orion); border-bottom-color: var(--orion); }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Progress bars */
+  .progress-bar {
+    height: 4px;
+    background: rgba(0,194,255,0.1);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 0.5rem;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 2px;
+    position: relative;
+    animation: progressIn 1s ease forwards;
+    transform-origin: left;
+  }
+  @keyframes progressIn { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .progress-fill.orion { background: linear-gradient(90deg, rgba(0,194,255,0.4), var(--orion)); }
+  .progress-fill.mint { background: linear-gradient(90deg, rgba(0,255,179,0.4), var(--mint)); }
+  .progress-fill.warn { background: linear-gradient(90deg, rgba(255,107,53,0.4), var(--warn)); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(0,194,255,0.2); border-radius: 2px; }
+
+  /* Responsive helpers */
+  @media (max-width: 900px) {
+    .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    .chart-grid { grid-template-columns: 1fr; }
+    .simulator-grid { grid-template-columns: 1fr; }
+  }
+
+  /* Animations */
+  @keyframes glow-pulse { 0%,100%{box-shadow:0 0 20px rgba(0,194,255,0.1)} 50%{box-shadow:0 0 40px rgba(0,194,255,0.25)} }
+  .glow-anim { animation: glow-pulse 3s ease infinite; }
+
+  /* Swipe gone */
+  .anomaly-card.swiped-right { animation: swipeRight 0.4s ease forwards; }
+  .anomaly-card.swiped-left { animation: swipeLeft 0.4s ease forwards; }
+  @keyframes swipeRight { to { transform: translateX(120%) rotate(15deg); opacity: 0; } }
+  @keyframes swipeLeft { to { transform: translateX(-120%) rotate(-15deg); opacity: 0; } }
+</style>
+</head>
+<body>
+
+<!-- Background layers -->
+<div class="aurora"></div>
+<div class="starfield">
+  <canvas id="star-canvas"></canvas>
+</div>
+
+<!-- ═══ AUTH VIEW ═══ -->
+<div id="auth-view" class="view active">
+  <div class="auth-card glow-anim">
+    <div class="auth-logo">
+      <div class="auth-logo-mark">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00C2FF" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4M4.2 4.2l2.8 2.8M17 17l2.8 2.8M4.2 19.8L7 17M17 7l2.8-2.8"/>
+        </svg>
+      </div>
+      <div>
+        <div class="auth-logo-name">ECHO</div>
+      </div>
+    </div>
+
+    <div class="auth-tagline">Autonomous Sustainability Officer</div>
+    <div class="auth-title">Neural Entry</div>
+    <div class="auth-sub">Select your role — Echo will calibrate the command center's technical depth accordingly.</div>
+
+    <div class="role-label">Identity Selector</div>
+    <div class="role-grid">
+      <button class="role-btn selected" onclick="selectRole(this,'Founder')">
+        <span class="role-icon">🚀</span>
+        <span class="role-name">Founder</span>
+      </button>
+      <button class="role-btn" onclick="selectRole(this,'Engineer')">
+        <span class="role-icon">⚡</span>
+        <span class="role-name">Engineer</span>
+      </button>
+      <button class="role-btn" onclick="selectRole(this,'Sustainability Lead')">
+        <span class="role-icon">🌿</span>
+        <span class="role-name">Sustainability Lead</span>
+      </button>
+    </div>
+
+    <div class="magic-input-wrapper">
+      <span class="magic-input-icon">✉</span>
+      <input class="magic-input" type="email" placeholder="Enter your email for Magic Link...">
+    </div>
+
+    <button class="auth-cta" onclick="enterApp()">
+      ⟶ &nbsp; Send Magic Link
+    </button>
+
+    <div class="auth-divider">or authenticate with</div>
+
+    <button class="biometric-btn" onclick="enterApp()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2"/><path d="M12 8v4l2.5 2.5"/></svg>
+      Biometric Access
+    </button>
+
+    <div class="echo-bot" title="Echo Bot">🤖</div>
+    <div class="echo-tip">
+      <div class="echo-tip-label">🌿 Echo Daily Tip</div>
+      Switching to serverless architecture on idle microservices can cut cloud carbon by up to 28% this quarter.
+    </div>
+  </div>
+</div>
+
+<!-- ═══ APP VIEW ═══ -->
+<div id="app-view" class="view">
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="sidebar-logo">E</div>
+
+    <button class="nav-btn active" onclick="showTab('pulse')" title="The Pulse">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    </button>
+    <button class="nav-btn" onclick="showTab('dashboard')" title="Command Center">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+    </button>
+    <button class="nav-btn" onclick="showTab('simulator')" title="Simulator">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+    </button>
+    <button class="nav-btn" onclick="showTab('anomalies')" title="Anomalies">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10.3 3.2L2.5 17a2 2 0 001.7 3h15.6a2 2 0 001.7-3L13.7 3.2a2 2 0 00-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    </button>
+    <button class="nav-btn" onclick="showTab('developer')" title="Developer API">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+    </button>
+
+    <div class="sidebar-bottom">
+      <button class="nav-btn" title="Settings" style="color:var(--text-dim)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="page-title">Echo / <span id="current-page">The Pulse</span></div>
+    <div class="topbar-right">
+      <button class="cmd-bar-trigger" onclick="openCmd()">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        Ask Echo...
+        <span class="cmd-key">⌘K</span>
+      </button>
+      <div class="net-zero-chip">
+        <span class="net-zero-dot"></span>
+        Net Zero: 847 days
+      </div>
+      <div class="role-badge" id="role-badge-topbar">Founder</div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- ═══ PULSE TAB ═══ -->
+    <div id="tab-pulse" class="tab-panel active">
+
+      <!-- Ticker -->
+      <div class="ticker">
+        <div class="ticker-inner">
+          <div class="ticker-item"><span class="ticker-label">CCX</span> Carbon Credits <span class="up">$14.82 ▲ 0.3%</span></div>
+          <div class="ticker-item"><span class="ticker-label">EU ETS</span> <span class="up">€56.40 ▲ 1.2%</span></div>
+          <div class="ticker-item"><span class="ticker-label">REDD+</span> <span class="down">$8.95 ▼ 0.5%</span></div>
+          <div class="ticker-item"><span class="ticker-label">NET ZERO</span> 847 days remaining</div>
+          <div class="ticker-item"><span class="ticker-label">Q2 BURN</span> 1,240 tCO₂ / <span class="up">↓ 8% vs Q1</span></div>
+          <div class="ticker-item"><span class="ticker-label">CLOUD</span> AWS us-east-1 <span class="down">↑ 12% intensity</span></div>
+          <div class="ticker-item"><span class="ticker-label">CCX</span> Carbon Credits <span class="up">$14.82 ▲ 0.3%</span></div>
+          <div class="ticker-item"><span class="ticker-label">EU ETS</span> <span class="up">€56.40 ▲ 1.2%</span></div>
+          <div class="ticker-item"><span class="ticker-label">REDD+</span> <span class="down">$8.95 ▼ 0.5%</span></div>
+          <div class="ticker-item"><span class="ticker-label">NET ZERO</span> 847 days remaining</div>
+        </div>
+      </div>
+
+      <!-- Metrics -->
+      <div class="metrics-grid">
+        <div class="metric-card orion">
+          <div class="metric-label">Total Emissions (YTD)</div>
+          <div class="metric-value orion">3,847</div>
+          <div class="metric-delta"><span class="delta-up">↓ 12.4%</span> vs last year · tCO₂e</div>
+          <div class="progress-bar"><div class="progress-fill orion" style="width:62%"></div></div>
+          <svg class="metric-sparkline" width="60" height="30" viewBox="0 0 60 30">
+            <polyline fill="none" stroke="#00C2FF" stroke-width="1.5" opacity="0.5" points="0,25 10,18 20,22 30,12 40,16 50,8 60,10"/>
+          </svg>
+        </div>
+        <div class="metric-card mint">
+          <div class="metric-label">Carbon Efficiency</div>
+          <div class="metric-value mint">84.2%</div>
+          <div class="metric-delta"><span class="delta-up">↑ 3.1pp</span> above industry avg</div>
+          <div class="progress-bar"><div class="progress-fill mint" style="width:84%"></div></div>
+        </div>
+        <div class="metric-card warn">
+          <div class="metric-label">Cloud Intensity</div>
+          <div class="metric-value warn">0.48</div>
+          <div class="metric-delta"><span class="delta-down">↑ 12%</span> spike · kg CO₂/$1k</div>
+          <div class="progress-bar"><div class="progress-fill warn" style="width:48%"></div></div>
+        </div>
+        <div class="metric-card orion">
+          <div class="metric-label">Credits Banked</div>
+          <div class="metric-value orion">1,220</div>
+          <div class="metric-delta"><span class="delta-up">↑ 280</span> purchased this month</div>
+          <div class="progress-bar"><div class="progress-fill orion" style="width:72%"></div></div>
+        </div>
+      </div>
+
+      <!-- Orion Constellation -->
+      <div class="constellation-wrap">
+        <div class="section-header">
+          <div class="section-title">Orion Constellation Map · Department Efficiency</div>
+          <div style="font-size:0.7rem;color:var(--text-dim)">Brighter = more efficient</div>
+        </div>
+        <div class="constellation-canvas glass-card" style="padding:0">
+          <svg id="orion-svg" class="const-svg" viewBox="0 0 900 200" preserveAspectRatio="xMidYMid meet">
+            <!-- Constellation lines -->
+            <g opacity="0.2" stroke="rgba(0,194,255,0.5)" stroke-width="1" stroke-dasharray="4 4">
+              <line x1="150" y1="80" x2="280" y2="110"/>
+              <line x1="280" y1="110" x2="450" y2="60"/>
+              <line x1="450" y1="60" x2="600" y2="95"/>
+              <line x1="600" y1="95" x2="750" y2="70"/>
+              <line x1="280" y1="110" x2="450" y2="155"/>
+              <line x1="450" y1="60" x2="450" y2="155"/>
+            </g>
+            <!-- Stars = departments -->
+            <g id="const-stars">
+              <!-- Cloud (high intensity warning) -->
+              <circle cx="150" cy="80" r="12" fill="rgba(255,107,53,0.3)" stroke="#FF6B35" stroke-width="1.5"/>
+              <circle cx="150" cy="80" r="6" fill="#FF6B35" opacity="0.9"/>
+              <circle cx="150" cy="80" r="18" fill="rgba(255,107,53,0.08)" class="star-pulse"/>
+              <text x="150" y="106" text-anchor="middle" font-size="10" fill="rgba(200,215,255,0.6)" font-family="Space Grotesk">Cloud</text>
+
+              <!-- Travel -->
+              <circle cx="280" cy="110" r="9" fill="rgba(0,194,255,0.25)" stroke="#00C2FF" stroke-width="1.5"/>
+              <circle cx="280" cy="110" r="4" fill="#00C2FF" opacity="0.7"/>
+              <circle cx="280" cy="110" r="14" fill="rgba(0,194,255,0.06)"/>
+              <text x="280" y="132" text-anchor="middle" font-size="10" fill="rgba(200,215,255,0.6)" font-family="Space Grotesk">Travel</text>
+
+              <!-- Logistics (most efficient) -->
+              <circle cx="450" cy="60" r="15" fill="rgba(0,255,179,0.2)" stroke="#00FFB3" stroke-width="1.5"/>
+              <circle cx="450" cy="60" r="8" fill="#00FFB3" opacity="0.9"/>
+              <circle cx="450" cy="60" r="22" fill="rgba(0,255,179,0.07)" class="star-pulse2"/>
+              <text x="450" y="88" text-anchor="middle" font-size="10" fill="rgba(200,215,255,0.6)" font-family="Space Grotesk">Logistics</text>
+
+              <!-- Facilities -->
+              <circle cx="600" cy="95" r="10" fill="rgba(0,194,255,0.2)" stroke="#00C2FF" stroke-width="1.5"/>
+              <circle cx="600" cy="95" r="5" fill="#00C2FF" opacity="0.75"/>
+              <text x="600" y="118" text-anchor="middle" font-size="10" fill="rgba(200,215,255,0.6)" font-family="Space Grotesk">Facilities</text>
+
+              <!-- HR (dim) -->
+              <circle cx="750" cy="70" r="7" fill="rgba(0,194,255,0.1)" stroke="rgba(0,194,255,0.4)" stroke-width="1"/>
+              <circle cx="750" cy="70" r="3" fill="#00C2FF" opacity="0.5"/>
+              <text x="750" y="92" text-anchor="middle" font-size="10" fill="rgba(200,215,255,0.4)" font-family="Space Grotesk">HR</text>
+
+              <!-- Supply Chain -->
+              <circle cx="450" cy="155" r="11" fill="rgba(0,194,255,0.18)" stroke="#00C2FF" stroke-width="1.5"/>
+              <circle cx="450" cy="155" r="5" fill="#00C2FF" opacity="0.8"/>
+              <text x="450" y="175" text-anchor="middle" font-size="10" fill="rgba(200,215,255,0.6)" font-family="Space Grotesk">Supply</text>
+            </g>
+          </svg>
+          <style>
+            .star-pulse { animation: starPulse 2.5s ease infinite; }
+            .star-pulse2 { animation: starPulse 2s ease infinite 0.5s; }
+            @keyframes starPulse { 0%,100%{opacity:0.3} 50%{opacity:0.8} }
+          </style>
+        </div>
+      </div>
+
+      <!-- Fiscal-Carbon chart -->
+      <div class="chart-full">
+        <div class="glass-card">
+          <div class="chart-title">Fiscal-Carbon Twin</div>
+          <div class="chart-sub">Real-time spending vs. carbon output per dollar · Q1–Q2 2025</div>
+          <div class="chart-legend">
+            <div class="legend-item"><div class="legend-dot" style="background:var(--orion)"></div>Spend ($k)</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--mint)"></div>Carbon/$ (kg CO₂)</div>
+          </div>
+          <svg class="chart-svg" height="180" viewBox="0 0 800 180" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <linearGradient id="spendGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#00C2FF" stop-opacity="0.4"/>
+                <stop offset="100%" stop-color="#00C2FF" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="carbonGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#00FFB3" stop-opacity="0.3"/>
+                <stop offset="100%" stop-color="#00FFB3" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <!-- Grid lines -->
+            <g stroke="rgba(0,194,255,0.08)" stroke-width="1">
+              <line x1="0" y1="40" x2="800" y2="40"/>
+              <line x1="0" y1="80" x2="800" y2="80"/>
+              <line x1="0" y1="120" x2="800" y2="120"/>
+              <line x1="0" y1="160" x2="800" y2="160"/>
+            </g>
+            <!-- Spend area -->
+            <path class="chart-area" fill="url(#spendGrad)" d="M40,140 C100,120 150,100 200,110 S300,80 360,50 S420,90 500,70 S600,110 700,80 L700,170 L40,170 Z"/>
+            <!-- Carbon area -->
+            <path class="chart-area" fill="url(#carbonGrad)" d="M40,120 C90,115 140,130 200,100 S280,60 360,80 S440,120 500,90 S600,60 700,50 L700,170 L40,170 Z"/>
+            <!-- Spend line -->
+            <path class="chart-line" stroke="var(--orion)" stroke-width="2" d="M40,140 C100,120 150,100 200,110 S300,80 360,50 S420,90 500,70 S600,110 700,80"/>
+            <!-- Carbon line -->
+            <path class="chart-line" stroke="var(--mint)" stroke-width="2" d="M40,120 C90,115 140,130 200,100 S280,60 360,80 S440,120 500,90 S600,60 700,50"/>
+            <!-- Spike callout -->
+            <circle cx="360" cy="50" r="5" fill="var(--warn)"/>
+            <line x1="360" y1="50" x2="380" y2="20" stroke="var(--warn)" stroke-width="1" stroke-dasharray="3 2"/>
+            <rect x="380" y="8" width="180" height="20" rx="4" fill="rgba(255,107,53,0.15)" stroke="rgba(255,107,53,0.3)" stroke-width="0.5"/>
+            <text x="388" y="22" font-size="9" fill="#FF6B35" font-family="Space Grotesk">$5k AWS spike · 40% excess CO₂</text>
+            <!-- X-axis labels -->
+            <text x="40" y="178" font-size="9" fill="rgba(150,170,220,0.4)" font-family="Space Grotesk" text-anchor="middle">Jan</text>
+            <text x="160" y="178" font-size="9" fill="rgba(150,170,220,0.4)" font-family="Space Grotesk" text-anchor="middle">Feb</text>
+            <text x="280" y="178" font-size="9" fill="rgba(150,170,220,0.4)" font-family="Space Grotesk" text-anchor="middle">Mar</text>
+            <text x="400" y="178" font-size="9" fill="rgba(150,170,220,0.4)" font-family="Space Grotesk" text-anchor="middle">Apr</text>
+            <text x="520" y="178" font-size="9" fill="rgba(150,170,220,0.4)" font-family="Space Grotesk" text-anchor="middle">May</text>
+            <text x="640" y="178" font-size="9" fill="rgba(150,170,220,0.4)" font-family="Space Grotesk" text-anchor="middle">Jun</text>
+          </svg>
+        </div>
+      </div>
+
+    </div><!-- /pulse -->
+
+    <!-- ═══ DASHBOARD TAB ═══ -->
+    <div id="tab-dashboard" class="tab-panel">
+      <div class="section">
+        <div class="glass-card">
+          <div class="chart-title" style="margin-bottom:0.3rem">Orion Command Center</div>
+          <div class="chart-sub">Full operational data across all sustainability verticals</div>
+
+          <!-- Department breakdown -->
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;margin-top:1rem">
+            <div>
+              <div style="font-size:0.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);margin-bottom:.75rem">Cloud (AWS + GCP)</div>
+              <div style="font-size:1.2rem;font-weight:700;color:var(--warn);margin-bottom:.25rem">0.48 kg CO₂/$k</div>
+              <div style="font-size:0.72rem;color:var(--text-sec);margin-bottom:.5rem">⚠ Above target · us-east-1 inefficiency</div>
+              <div class="progress-bar"><div class="progress-fill warn" style="width:78%"></div></div>
+            </div>
+            <div>
+              <div style="font-size:0.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);margin-bottom:.75rem">Logistics</div>
+              <div style="font-size:1.2rem;font-weight:700;color:var(--mint);margin-bottom:.25rem">0.12 kg CO₂/$k</div>
+              <div style="font-size:0.72rem;color:var(--text-sec);margin-bottom:.5rem">✓ 28% below target · EV fleet transition</div>
+              <div class="progress-bar"><div class="progress-fill mint" style="width:88%"></div></div>
+            </div>
+            <div>
+              <div style="font-size:0.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);margin-bottom:.75rem">Business Travel</div>
+              <div style="font-size:1.2rem;font-weight:700;color:var(--orion);margin-bottom:.25rem">0.31 kg CO₂/$k</div>
+              <div style="font-size:0.72rem;color:var(--text-sec);margin-bottom:.5rem">→ On track · 14 flights offset</div>
+              <div class="progress-bar"><div class="progress-fill orion" style="width:62%"></div></div>
+            </div>
+          </div>
+
+          <!-- 5Y projection chart -->
+          <div style="margin-top:1.5rem">
+            <div style="font-size:0.75rem;font-weight:600;color:var(--text-pri);margin-bottom:1rem">5-Year Carbon Trajectory</div>
+            <svg width="100%" height="120" viewBox="0 0 700 120" preserveAspectRatio="xMidYMid meet">
+              <defs>
+                <linearGradient id="projGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#00FFB3" stop-opacity="0.25"/>
+                  <stop offset="100%" stop-color="#00FFB3" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path fill="url(#projGrad)" d="M0,90 C100,75 200,55 300,40 S500,20 700,10 L700,120 L0,120 Z"/>
+              <path fill="none" stroke="var(--mint)" stroke-width="2" stroke-dasharray="0" d="M0,90 C100,75 200,55 300,40 S500,20 700,10"/>
+              <!-- Target line -->
+              <line x1="0" y1="30" x2="700" y2="30" stroke="rgba(0,194,255,0.3)" stroke-width="1" stroke-dasharray="6 4"/>
+              <text x="5" y="25" font-size="9" fill="rgba(0,194,255,0.6)" font-family="Space Grotesk">Net Zero target</text>
+              <!-- Year labels -->
+              <text x="0" y="115" font-size="9" fill="rgba(150,170,220,0.4)" font-family="Space Grotesk">2025</text>
+              <text x="170" y="115" font-size="9" fill="rgba(150,170,220,0.4)" font-family="Space Grotesk">2026</text>
+              <text x="340" y="115" font-size="9" fill="rgba(150,170,220,0.4)" font-family="Space Grotesk">2027</text>
+              <text x="510" y="115" font-size="9" fill="rgba(150,170,220,0.4)" font-family="Space Grotesk">2028</text>
+              <text x="660" y="115" font-size="9" fill="rgba(150,170,220,0.4)" font-family="Space Grotesk">2030</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ SIMULATOR TAB ═══ -->
+    <div id="tab-simulator" class="tab-panel">
+      <div class="section">
+        <div class="glass-card">
+          <div class="chart-title">The Simulator · What-If Engine</div>
+          <div class="chart-sub">Drag action blocks to model your company's 5-year sustainability trajectory</div>
+          <div class="simulator-grid" style="margin-top:1rem">
+            <div>
+              <div style="font-size:0.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);margin-bottom:.75rem">Action Blocks</div>
+              <div class="action-blocks">
+                <div class="action-block" onclick="runSimulation('solar')">
+                  <span class="ab-icon">☀️</span> Switch to 100% Solar Provider
+                </div>
+                <div class="action-block" onclick="runSimulation('region')">
+                  <span class="ab-icon">🌐</span> Migrate Cloud to EU-West (Low Carbon)
+                </div>
+                <div class="action-block" onclick="runSimulation('ev')">
+                  <span class="ab-icon">⚡</span> Fleet Electrification (100% EV)
+                </div>
+                <div class="action-block" onclick="runSimulation('offset')">
+                  <span class="ab-icon">🌳</span> Purchase 1,000 Carbon Credits (REDD+)
+                </div>
+                <div class="action-block" onclick="runSimulation('serverless')">
+                  <span class="ab-icon">☁️</span> Adopt Serverless for Idle Microservices
+                </div>
+              </div>
+            </div>
+            <div>
+              <div style="font-size:0.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);margin-bottom:.75rem">AI Projection Output</div>
+              <div class="simulator-output" id="sim-output">
+                <span style="color:rgba(150,170,220,0.3)">// Click an action block to run a simulation...</span>
+              </div>
+              <button id="sim-pdf-btn" onclick="showSimPdf()" style="display:none;margin-top:.75rem;width:100%;padding:.65rem;background:rgba(0,255,179,0.08);border:1px solid rgba(0,255,179,0.2);border-radius:9px;color:var(--mint);font-family:var(--font);font-size:.75rem;font-weight:600;cursor:pointer;letter-spacing:.06em;text-transform:uppercase">
+                📄 Export Executive Summary PDF
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ ANOMALIES TAB ═══ -->
+    <div id="tab-anomalies" class="tab-panel">
+      <div class="section">
+        <div class="section-header">
+          <div class="section-title">Anomaly Feed · ML-Powered Detection</div>
+          <div style="font-size:.7rem;color:var(--text-dim)">Swipe to act · Model learns your preferences</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:start">
+          <div>
+            <div class="anomaly-stack" id="anomaly-stack">
+              <div class="anomaly-card" id="ac-3">
+                <div class="anomaly-tag tag-medium">Medium · Cloud</div>
+                <div class="anomaly-title">Idle GPU cluster — Singapore DC</div>
+                <div class="anomaly-sub">18-node GPU cluster running at 4% utilization for 72h. Estimated waste: 0.8 tCO₂.</div>
+                <div class="anomaly-actions">
+                  <button class="action-btn btn-offset" onclick="swipeAnomaly('right')">✓ Auto-Offset</button>
+                  <button class="action-btn btn-ignore" onclick="swipeAnomaly('left')">✕ Ignore</button>
+                </div>
+              </div>
+              <div class="anomaly-card" id="ac-2">
+                <div class="anomaly-tag tag-high">High · Facilities</div>
+                <div class="anomaly-title">Unusual heating spike — London HQ</div>
+                <div class="anomaly-sub">Office heating 340% above baseline on a weekend. Estimated 1.2 tCO₂ excess detected by BMS sensor.</div>
+                <div class="anomaly-actions">
+                  <button class="action-btn btn-offset">✓ Auto-Offset</button>
+                  <button class="action-btn btn-ignore">✕ Ignore</button>
+                </div>
+              </div>
+              <div class="anomaly-card" id="ac-1">
+                <div class="anomaly-tag tag-high">Critical · Travel</div>
+                <div class="anomaly-title">3 transatlantic flights same week</div>
+                <div class="anomaly-sub">3 executives booked LHR→JFK in the same 5-day window. Could be consolidated into one trip, saving 4.5 tCO₂.</div>
+                <div class="anomaly-actions">
+                  <button class="action-btn btn-offset">✓ Auto-Offset</button>
+                  <button class="action-btn btn-ignore">✕ Ignore</button>
+                </div>
+              </div>
+            </div>
+            <div style="font-size:.7rem;color:var(--text-dim);margin-top:.75rem;text-align:center">3 anomalies pending review</div>
+          </div>
+          <div class="glass-card">
+            <div style="font-size:.75rem;font-weight:600;color:var(--text-pri);margin-bottom:1rem">ML Preference Model</div>
+            <div style="display:flex;flex-direction:column;gap:.75rem">
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:.72rem;color:var(--text-sec);margin-bottom:.3rem"><span>Auto-offset tendency</span><span style="color:var(--mint)">74%</span></div>
+                <div class="progress-bar"><div class="progress-fill mint" style="width:74%"></div></div>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:.72rem;color:var(--text-sec);margin-bottom:.3rem"><span>Cost sensitivity</span><span style="color:var(--orion)">42%</span></div>
+                <div class="progress-bar"><div class="progress-fill orion" style="width:42%"></div></div>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:.72rem;color:var(--text-sec);margin-bottom:.3rem"><span>Risk tolerance</span><span style="color:var(--warn)">28%</span></div>
+                <div class="progress-bar"><div class="progress-fill warn" style="width:28%"></div></div>
+              </div>
+            </div>
+            <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid rgba(0,194,255,0.1);font-size:.72rem;color:var(--text-sec);line-height:1.6">
+              <span style="color:var(--mint)">Echo ML:</span> Based on 47 past decisions, you prefer auto-offsetting cloud anomalies but manually reviewing facilities spikes. Confidence: 81%.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ DEVELOPER TAB ═══ -->
+    <div id="tab-developer" class="tab-panel">
+      <div class="section">
+        <div class="glass-card" style="margin-bottom:1rem">
+          <div class="chart-title">Echo API · Open Carbon Reporting</div>
+          <div class="chart-sub">Integrate any application with Echo's carbon intelligence layer in minutes</div>
+          <div class="api-code" style="margin-top:1rem">
+            <button class="copy-btn" onclick="copyCode()">Copy</button>
+<span class="cm">// Initialize Echo Carbon Reporter</span>
+<span class="kw">import</span> { <span class="fn">EchoClient</span> } <span class="kw">from</span> <span class="str">'@echo-sustainability/sdk'</span>;
+
+<span class="kw">const</span> echo = <span class="kw">new</span> <span class="fn">EchoClient</span>({
+  apiKey: <span class="str">'echo_live_xxxxxxxxxxxxxxxxxxxx'</span>,
+  orgId: <span class="str">'org_orion_2025'</span>,
+});
+
+<span class="cm">// Report a carbon event from your app</span>
+<span class="kw">await</span> echo.events.<span class="fn">report</span>({
+  source: <span class="str">'cloud_compute'</span>,         <span class="cm">// 'travel' | 'cloud' | 'logistics'</span>
+  provider: <span class="str">'aws'</span>,
+  region: <span class="str">'us-east-1'</span>,
+  resource: <span class="str">'ml-training-cluster'</span>,
+  kwhConsumed: <span class="val">142.5</span>,
+  durationHours: <span class="val">3.2</span>,
+  metadata: { jobId: <span class="str">'train-llm-v4'</span>, team: <span class="str">'engineering'</span> }
+});
+
+<span class="cm">// Query emissions by department</span>
+<span class="kw">const</span> report = <span class="kw">await</span> echo.emissions.<span class="fn">query</span>({
+  department: <span class="str">'engineering'</span>,
+  period: <span class="str">'2025-Q1'</span>,
+  breakdown: <span class="val">true</span>,
+});
+
+console.<span class="fn">log</span>(report.totalTco2e); <span class="cm">// → 248.3</span>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem">
+          <div class="glass-card">
+            <div style="font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);margin-bottom:.5rem">REST Endpoint</div>
+            <div style="font-family:var(--mono);font-size:.7rem;color:var(--orion)">POST /v1/events/carbon</div>
+            <div style="font-size:.72rem;color:var(--text-sec);margin-top:.4rem;line-height:1.5">Report any emission event with full metadata. Auto-categorised by ML.</div>
+          </div>
+          <div class="glass-card">
+            <div style="font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);margin-bottom:.5rem">Webhooks</div>
+            <div style="font-family:var(--mono);font-size:.7rem;color:var(--mint)">echo.on('anomaly')</div>
+            <div style="font-size:.72rem;color:var(--text-sec);margin-top:.4rem;line-height:1.5">Real-time push when Echo detects emissions anomalies in your data.</div>
+          </div>
+          <div class="glass-card">
+            <div style="font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);margin-bottom:.5rem">SDK Languages</div>
+            <div style="font-family:var(--mono);font-size:.7rem;color:var(--text-sec)">JS · Python · Go · Ruby</div>
+            <div style="font-size:.72rem;color:var(--text-sec);margin-top:.4rem;line-height:1.5">Official SDKs with type safety. Community: Rust, Java, .NET.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div><!-- /app-view -->
+
+<!-- Command Modal -->
+<div class="cmd-overlay" id="cmd-overlay" onclick="closeCmd(event)">
+  <div class="cmd-modal">
+    <div class="cmd-input-row">
+      <span class="cmd-echo">Echo ▶</span>
+      <input class="cmd-input" id="cmd-input" placeholder="Ask anything — e.g. 'show cloud emissions Q1'..." autofocus>
+    </div>
+    <div class="cmd-suggestions">
+      <div class="cmd-item highlighted" onclick="cmdSelect('Show cloud emissions vs budget for Q1')">
+        <span class="cmd-item-icon">📊</span> Show cloud emissions vs budget for Q1
+      </div>
+      <div class="cmd-item" onclick="cmdSelect('What caused the carbon spike in March?')">
+        <span class="cmd-item-icon">🔍</span> What caused the carbon spike in March?
+      </div>
+      <div class="cmd-item" onclick="cmdSelect('Run Net Zero simulation — switch to solar')">
+        <span class="cmd-item-icon">⚡</span> Run Net Zero simulation — switch to solar
+      </div>
+      <div class="cmd-item" onclick="cmdSelect('Export Q2 executive summary PDF')">
+        <span class="cmd-item-icon">📄</span> Export Q2 executive summary PDF
+      </div>
+      <div class="cmd-item" onclick="cmdSelect('How many carbon credits do we need this month?')">
+        <span class="cmd-item-icon">🌿</span> How many carbon credits do we need this month?
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══ STARS ═══
+(function(){
+  const canvas = document.getElementById('star-canvas');
+  const ctx = canvas.getContext('2d');
+  function resize(){ canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+  resize();
+  window.addEventListener('resize', resize);
+  const stars = Array.from({length: 120}, () => ({
+    x: Math.random() * window.innerWidth,
+    y: Math.random() * window.innerHeight,
+    r: Math.random() * 1.2 + 0.2,
+    a: Math.random(),
+    da: (Math.random() - 0.5) * 0.008
+  }));
+  function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    stars.forEach(s => {
+      s.a = Math.max(0.1, Math.min(0.8, s.a + s.da));
+      if(s.a >= 0.8 || s.a <= 0.1) s.da *= -1;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(200,220,255,${s.a})`;
+      ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ═══ AUTH ═══
+let currentRole = 'Founder';
+function selectRole(btn, role){
+  document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  currentRole = role;
+}
+function enterApp(){
+  document.getElementById('auth-view').classList.remove('active');
+  document.getElementById('app-view').classList.add('active');
+  document.getElementById('role-badge-topbar').textContent = currentRole;
+}
+
+// ═══ NAV TABS ═══
+const pageNames = { pulse:'The Pulse', dashboard:'Command Center', simulator:'The Simulator', anomalies:'Anomaly Feed', developer:'Developer API' };
+function showTab(name){
+  document.querySelectorAll('.nav-btn').forEach((b,i)=>{
+    b.classList.remove('active');
+    if(['pulse','dashboard','simulator','anomalies','developer'][i]===name) b.classList.add('active');
+  });
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  document.getElementById('current-page').textContent = pageNames[name]||name;
+}
+
+// ═══ COMMAND BAR ═══
+function openCmd(){
+  document.getElementById('cmd-overlay').classList.add('open');
+  document.getElementById('cmd-input').focus();
+}
+function closeCmd(e){
+  if(e.target.id==='cmd-overlay') document.getElementById('cmd-overlay').classList.remove('open');
+}
+function cmdSelect(text){
+  document.getElementById('cmd-overlay').classList.remove('open');
+  // Route to relevant tab
+  if(text.toLowerCase().includes('cloud') || text.toLowerCase().includes('q1') || text.toLowerCase().includes('spike')) showTab('pulse');
+  else if(text.toLowerCase().includes('simulation') || text.toLowerCase().includes('solar')) { showTab('simulator'); setTimeout(()=>runSimulation('solar'),300); }
+  else if(text.toLowerCase().includes('pdf')) showTab('simulator');
+}
+document.addEventListener('keydown', e => {
+  if((e.metaKey||e.ctrlKey) && e.key==='k'){ e.preventDefault(); openCmd(); }
+  if(e.key==='Escape') document.getElementById('cmd-overlay').classList.remove('open');
+});
+
+// ═══ SIMULATOR ═══
+const simOutputs = {
+  solar: [
+    '<span class="sim-line-orion">▶ Running simulation: 100% Solar Provider...</span>',
+    '',
+    '<span class="sim-line-mint">✓ Scope 2 emissions reduced by 68%</span>',
+    '<span class="sim-line-mint">✓ Annual saving: 2,140 tCO₂e</span>',
+    '<span class="sim-line-orion">⟳ Recalculating 5-year projection...</span>',
+    '',
+    '  Year 1: $240k capex · saves $88k/yr energy costs',
+    '  Year 2: Net positive ROI achieved',
+    '  Year 5: $310k cumulative saving + 10,700 tCO₂e avoided',
+    '',
+    '<span class="sim-line-mint">✓ Net Zero target advances by 14 months</span>',
+    '<span class="sim-line-orion">📄 Executive summary ready for export</span>'
+  ],
+  region: [
+    '<span class="sim-line-orion">▶ Simulating cloud migration to EU-West-1...</span>',
+    '',
+    '  Current: us-east-1 carbon intensity: 0.48 kg CO₂/$k',
+    '  Target:  eu-west-1 carbon intensity: 0.11 kg CO₂/$k',
+    '',
+    '<span class="sim-line-mint">✓ Cloud emissions drop: -77%</span>',
+    '<span class="sim-line-mint">✓ Annual CO₂ reduction: 890 tCO₂e</span>',
+    '  Latency impact: +18ms for APAC users (mitigable)',
+    '  Migration cost: $45k one-time',
+    '',
+    '<span class="sim-line-mint">✓ Payback period: 8 months</span>'
+  ],
+  ev: [
+    '<span class="sim-line-orion">▶ Simulating full fleet electrification...</span>',
+    '',
+    '  Fleet size: 24 vehicles · avg 15,000 mi/yr',
+    '  Petrol baseline: 312 tCO₂e/yr',
+    '',
+    '<span class="sim-line-mint">✓ EV fleet emissions: 41 tCO₂e/yr (grid-adjusted)</span>',
+    '<span class="sim-line-mint">✓ Annual reduction: 271 tCO₂e · -87%</span>',
+    '  Capex: $780k · OLEV grant eligible: $180k',
+    '  Fuel saving: $92k/yr',
+    '',
+    '<span class="sim-line-mint">✓ 6.4-year payback · qualifies for EV100</span>'
+  ],
+  offset: [
+    '<span class="sim-line-orion">▶ Simulating 1,000 REDD+ credit purchase...</span>',
+    '',
+    '  Market price: $8.95/credit · Total: $8,950',
+    '  Coverage: 1,000 tCO₂e immediately offset',
+    '',
+    '<span class="sim-line-mint">✓ This month surplus: +220 credits banked</span>',
+    '  Projected Q3 gap: -640 tCO₂e (covered)',
+    '',
+    '<span class="sim-line-warn">⚠ Permanent offsets preferred over REDD+</span>',
+    '  Consider: Direct Air Capture credits at $18/t',
+    '',
+    '<span class="sim-line-orion">Recommendation: Split purchase 60% REDD+ / 40% DAC</span>'
+  ],
+  serverless: [
+    '<span class="sim-line-orion">▶ Analysing idle microservices workload...</span>',
+    '',
+    '  Identified: 14 services with &lt;3% avg utilisation',
+    '  Current compute: 340 vCPUs always-on',
+    '',
+    '<span class="sim-line-mint">✓ Serverless migration reduces idle CPU by 94%</span>',
+    '<span class="sim-line-mint">✓ Cloud spend reduction: $4,200/month</span>',
+    '<span class="sim-line-mint">✓ Emission reduction: 28% of cloud footprint</span>',
+    '  Migration effort: ~3 sprints (engineer estimate)',
+    '',
+    '<span class="sim-line-orion">ROI: positive from month 1 · No capex required</span>'
+  ]
+};
+let simTimeout = null;
+function runSimulation(type){
+  const el = document.getElementById('sim-output');
+  const pdfBtn = document.getElementById('sim-pdf-btn');
+  if(simTimeout) clearTimeout(simTimeout);
+  el.innerHTML = '';
+  pdfBtn.style.display = 'none';
+  const lines = simOutputs[type] || [];
+  lines.forEach((line, i) => {
+    simTimeout = setTimeout(() => {
+      el.innerHTML += (line||'<br>') + '<br>';
+      el.scrollTop = el.scrollHeight;
+      if(i === lines.length-1) { pdfBtn.style.display = 'block'; }
+    }, i * 180);
+  });
+}
+function showSimPdf(){
+  const btn = document.getElementById('sim-pdf-btn');
+  btn.textContent = '⏳ Generating PDF...';
+  setTimeout(() => { btn.textContent = '✓ PDF Ready — executive_summary_echo.pdf'; btn.style.color='var(--mint)'; }, 1800);
+}
+
+// ═══ ANOMALIES ═══
+let anomalyCount = 3;
+function swipeAnomaly(dir){
+  const stack = document.getElementById('anomaly-stack');
+  const top = stack.querySelector('.anomaly-card:last-child');
+  if(!top) return;
+  top.classList.add(dir==='right' ? 'swiped-right' : 'swiped-left');
+  setTimeout(() => {
+    top.remove();
+    anomalyCount = Math.max(0, anomalyCount-1);
+  }, 400);
+}
+
+// ═══ COPY CODE ═══
+function copyCode(){
+  const btn = document.querySelector('.copy-btn');
+  btn.textContent = 'Copied!';
+  setTimeout(() => btn.textContent = 'Copy', 2000);
+}
+</script>
+</body>
+</html>
