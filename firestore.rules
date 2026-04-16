@@ -1,0 +1,127 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (Auth UID)
+    // Fields:
+    //   - uid: string (required) - Auth UID
+    //   - email: string (required, email format)
+    //   - role: string (required, enum: Founder, Engineer, Sustainability Lead)
+    //   - dna: map (optional)
+    //      - riskTolerance: number
+    //      - costPriority: number
+    //      - actionSpeed: number
+    //   - updatedAt: timestamp (optional)
+    //
+    // Collection: anomalies
+    // Document ID: {anomalyId}
+    // Fields:
+    //   - location: string (required)
+    //   - type: string (required)
+    //   - severity: string (required, enum: Low, Medium, High)
+    //   - description: string
+    //   - timestamp: timestamp (required)
+    //   - detectedBy: string
+    //   - status: string (enum: Pending, Fixed, Ignored)
+    //
+    // Collection: goals
+    // Document ID: {goalId}
+    // Fields:
+    //   - title: string (required)
+    //   - targetYear: int (required)
+    //   - currentProgress: number
+    //   - targetValue: number (required)
+    //   - unit: string
+    //   - category: string (enum: Carbon, Energy, Water, Waste)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Founder' || 
+         (request.auth.token.email == "vrnehal@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.uid is string && data.uid.size() > 0 &&
+             isValidEmail(data.email) &&
+             data.role in ['Founder', 'Engineer', 'Sustainability Lead'] &&
+             (!('dna' in data) || data.dna is map);
+    }
+
+    function isValidAnomaly(data) {
+      return data.location is string && data.location.size() > 0 && data.location.size() < 256 &&
+             data.type is string && data.type.size() > 0 &&
+             data.severity in ['Low', 'Medium', 'High'] &&
+             data.timestamp is timestamp &&
+             (!('status' in data) || data.status in ['Pending', 'Fixed', 'Ignored']);
+    }
+
+    function isValidGoal(data) {
+      return data.title is string && data.title.size() > 0 &&
+             data.targetYear is int && data.targetYear >= 2024 &&
+             data.targetValue is number && 
+             (!('category' in data) || data.category in ['Carbon', 'Energy', 'Water', 'Waste']);
+    }
+
+    // ===============================================================
+    // Match Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role != 'Founder'; // Regular users can't create Founder role
+      allow create: if isAdmin() && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role == resource.data.role; // Owners can't change their role
+      allow update: if isAdmin() && isValidUser(request.resource.data);
+    }
+
+    match /anomalies/{anomalyId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin() && isValidAnomaly(request.resource.data);
+      allow update: if isAuthenticated() && 
+                    isValidAnomaly(request.resource.data) && 
+                    request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']); // Users can only update status (Mark Fixed/Ignored)
+      allow delete: if isAdmin();
+    }
+
+    match /goals/{goalId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() && isValidGoal(request.resource.data);
+    }
+
+    // Default deny for everything else
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

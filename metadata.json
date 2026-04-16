@@ -1,0 +1,12 @@
+{
+  "name": "Echo — Autonomous Sustainability Officer",
+  "description": "A futuristic AI-powered mission control for global sustainability and carbon management.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "AI-powered sustainability auditing",
+    "Real-time carbon tracking",
+    "Predictive sustainability simulations"
+  ]
+}

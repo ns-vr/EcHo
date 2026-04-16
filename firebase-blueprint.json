@@ -1,0 +1,67 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Stores user role and sustainability DNA profile.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["Founder", "Engineer", "Sustainability Lead"] },
+        "dna": {
+          "type": "object",
+          "properties": {
+            "riskTolerance": { "type": "number" },
+            "costPriority": { "type": "number" },
+            "actionSpeed": { "type": "number" }
+          }
+        },
+          "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Anomaly": {
+      "title": "Anomaly",
+      "description": "Represents a detected sustainability irregularity.",
+      "type": "object",
+      "properties": {
+        "location": { "type": "string" },
+        "type": { "type": "string" },
+        "severity": { "type": "string", "enum": ["Low", "Medium", "High"] },
+        "description": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "detectedBy": { "type": "string" },
+        "status": { "type": "string", "enum": ["Pending", "Fixed", "Ignored"] }
+      },
+      "required": ["location", "type", "severity", "timestamp"]
+    },
+    "SustainabilityGoal": {
+      "title": "Sustainability Goal",
+      "description": "A target set by the organization.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "targetYear": { "type": "integer" },
+        "currentProgress": { "type": "number" },
+        "targetValue": { "type": "number" },
+        "unit": { "type": "string" },
+        "category": { "type": "string", "enum": ["Carbon", "Energy", "Water", "Waste"] }
+      },
+      "required": ["title", "targetYear", "targetValue"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profiles and settings."
+    },
+    "/anomalies/{anomalyId}": {
+      "schema": "Anomaly",
+      "description": "Live feed of detected anomalies."
+    },
+    "/goals/{goalId}": {
+      "schema": "SustainabilityGoal",
+      "description": "Organization-wide sustainability goals."
+    }
+  }
+}
